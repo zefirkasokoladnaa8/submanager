@@ -1,0 +1,71 @@
+{% extends 'base.html' %} {% block content %}
+<div
+  class="row justify-content-center align-items-center"
+  style="min-height: 80vh"
+>
+  <div class="col-md-6 col-lg-5 col-xl-4">
+    <div
+      class="glass-panel p-5 shadow-lg position-relative border border-secondary border-opacity-25 bg-light bg-opacity-75"
+    >
+      <div class="text-center mb-4">
+        <div
+          class="bg-success bg-gradient d-inline-flex align-items-center justify-content-center rounded-circle mb-3 shadow"
+          style="width: 60px; height: 60px"
+        >
+          <span style="font-size: 30px">📝</span>
+        </div>
+        <h3 class="fw-bold text-dark">Реєстрація</h3>
+        <p class="text-muted small">
+          Створіть акаунт, щоб контролювати витрати
+        </p>
+      </div>
+
+      <form method="post" class="text-start">
+        {% csrf_token %} {% for field in form %}
+        <div class="mb-3">
+          <label
+            class="form-label text-dark small fw-bold ms-1 d-block text-start"
+          >
+            {{ field.label }}
+          </label>
+
+          {{ field }} {% if field.errors %}
+          <div class="text-danger small ms-1 mt-1 text-start">
+            {{ field.errors.0 }}
+          </div>
+          {% endif %} {% if field.help_text %}
+          <div
+            class="form-text text-muted opacity-75 small text-start"
+            style="font-size: 0.75rem"
+          >
+            {{ field.help_text|safe }}
+          </div>
+          {% endif %}
+        </div>
+        {% endfor %}
+
+        <div class="d-grid mt-4">
+          <button
+            type="submit"
+            class="btn btn-success btn-lg fw-bold shadow-sm"
+          >
+            Створити акаунт 🚀
+          </button>
+        </div>
+      </form>
+
+      <div
+        class="text-center mt-4 pt-3 border-top border-secondary border-opacity-25"
+      >
+        <span class="text-muted small">Вже є акаунт?</span>
+        <a
+          href="{% url 'login' %}"
+          class="text-decoration-none fw-bold text-primary ms-1"
+        >
+          Увійти
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

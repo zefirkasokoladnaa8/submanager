@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block content %}
+
+<div class="glass-panel p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="text-dark fw-bold mb-0">📧 Мої Акаунти</h2>
+        <button class="btn btn-primary fw-bold shadow-sm" data-bs-toggle="modal" data-bs-target="#addAccountModal">
+            + Додати акаунт
+        </button>
+    </div>
+
+    <div class="row g-3">
+        {% for item in accounts %}
+        <div class="col-md-6 col-xl-4">
+            <div class="bg-white rounded p-3 shadow-sm border d-flex justify-content-between align-items-start transition-hover h-100">
+                
+                <div class="flex-grow-1 overflow-hidden">
+                    <div class="d-flex align-items-center gap-2 mb-1">
+                        <div class="rounded-circle bg-primary bg-opacity-10 text-primary d-flex align-items-center justify-content-center fw-bold" 
+                             style="width: 40px; height: 40px; font-size: 1.2rem;">
+                            {{ item.obj.email|slice:":1"|upper }}
+                        </div>
+                        <h5 class="mb-0 text-dark fw-bold text-truncate" title="{{ item.obj.email }}">
+                            {{ item.obj.email }}
+                        </h5>
+                    </div>
+
+                    {% if item.obj.note %}
+                        <div class="small text-secondary fst-italic mb-2 border-start ps-2 border-2">
+                            {{ item.obj.note|truncatechars:50 }}
+                        </div>
+                    {% else %}
+                        <div class="small text-secondary opacity-75 mb-2">Немає нотаток</div>
+                    {% endif %}
+
+                    <div class="badge bg-secondary bg-opacity-10 text-dark border fw-medium">
+                        🔗 Підписок: <strong>{{ item.sub_count }}</strong>
+                    </div>
+                </div>
+
+                <div class="ms-2">
+                    <button type="button" 
+                            class="btn btn-sm btn-light text-danger hover-bg-danger-soft border-0" 
+                            title="Видалити"
+                            data-bs-toggle="modal" 
+                            data-bs-target="#deleteAccountModal"
+                            data-delete-url="{% url 'delete_account' item.obj.pk %}"
+                            data-account-email="{{ item.obj.email }}">
+                        🗑️
+                    </button>
+                </div>
+
+            </div>
+        </div>
+        {% empty %}
+        <div class="text-center py-5 col-12 text-dark">
+            <div class="display-1 opacity-25 mb-3">📭</div>
+            <h4 class="fw-bold">Список акаунтів порожній</h4>
+            <p class="opacity-75">Додайте пошти, на які ви реєструєте підписки</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<div class="modal fade" id="addAccountModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold text-dark">Новий акаунт</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <form method="post">
+                <div class="modal-body p-4 text-dark">
+                    {% csrf_token %}
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Email / Логін</label>
+                        {{ form.email }}
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label fw-bold">Нотатки</label>
+                        {{ form.note }}
+                        <div class="form-text text-secondary small">Тут можна зберігати підказки до паролів або номери телефонів.</div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 bg-light">
+                    <button type="button" class="btn btn-link text-secondary text-decoration-none" data-bs-dismiss="modal">Скасувати</button>
+                    <button type="submit" class="btn btn-primary fw-bold shadow-sm">Зберегти</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteAccountModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-danger text-white border-0">
+        <h5 class="modal-title fw-bold">⚠️ Видалення акаунту</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+        <div class="fs-1 mb-3">🗑️</div>
+        <h5 class="mb-3 text-dark fw-bold">Ви впевнені, що хочете видалити цей акаунт?</h5>
+        <p class="text-secondary mb-0">Акаунт <strong id="modalAccountEmail" class="text-dark"></strong> буде видалено зі списку.</p>
+        <p class="small text-danger fw-medium mt-2">Підписки, прив'язані до цього акаунту, залишаться, але втратять цю прив'язку.</p>
+      </div>
+      <div class="modal-footer border-0 bg-light justify-content-center pb-4">
+        <button type="button" class="btn btn-outline-secondary px-4 fw-bold" data-bs-dismiss="modal">Скасувати</button>
+        <a href="#" id="confirmDeleteAccBtn" class="btn btn-danger px-4 fw-bold shadow-sm">Так, видалити</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+    /* Глобальне уточнення для модальних вікон акаунтів */
+    .modal-body h5 { color: #212529 !important; }
+    .modal-body p { color: #495057 !important; }
+    
+    .transition-hover:hover { 
+        transform: translateY(-3px); 
+        box-shadow: 0 10px 20px rgba(0,0,0,0.1)!important; 
+        transition: 0.2s; 
+    }
+    .hover-bg-danger-soft:hover { background-color: rgba(220, 53, 69, 0.1); }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var deleteModal = document.getElementById('deleteAccountModal');
+        
+        deleteModal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            var deleteUrl = button.getAttribute('data-delete-url');
+            var email = button.getAttribute('data-account-email');
+            
+            var modalConfirmBtn = deleteModal.querySelector('#confirmDeleteAccBtn');
+            var modalEmailSpan = deleteModal.querySelector('#modalAccountEmail');
+            
+            modalConfirmBtn.setAttribute('href', deleteUrl);
+            modalEmailSpan.textContent = email;
+        });
+    });
+</script>
+
+{% endblock %}

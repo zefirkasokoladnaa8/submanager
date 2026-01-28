@@ -1,0 +1,233 @@
+{% extends 'base.html' %} {% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="glass-panel p-4">
+      <div class="d-flex justify-content-between align-items-center mb-4">
+        <h2 class="text-dark fw-bold mb-0">✏️ Редагування витрати</h2>
+        {% if subscription.is_deleted %}
+        <span class="badge bg-danger">Видалено</span>
+        {% endif %}
+      </div>
+
+      <form method="post">
+        {% csrf_token %} {% if next %}
+        <input type="hidden" name="next" value="{{ next }}" />
+        {% endif %}
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark">{{ form.title.label }}</label>
+          {{ form.title }} {% if form.title.errors %}
+          <div class="text-danger small">{{ form.title.errors }}</div>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark">{{ form.plan.label }}</label>
+          {{ form.plan }}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark">📧 {{ form.email_text.label }}</label>
+          <div class="input-group">
+            {{ form.email_text }}
+            <button
+              class="btn btn-outline-secondary dropdown-toggle"
+              type="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              Обрати
+            </button>
+            <ul
+              class="dropdown-menu dropdown-menu-end shadow"
+              style="max-height: 250px; overflow-y: auto"
+            >
+              {% for acc in user_emails %}
+              <li>
+                <a
+                  class="dropdown-item d-flex flex-column py-2"
+                  href="#"
+                  onclick="selectEmail(event, '{{ acc.email }}')"
+                >
+                  <span class="fw-bold text-dark">{{ acc.email }}</span>
+                  {% if acc.note %}
+                  <small class="text-muted" style="font-size: 0.75rem"
+                    >{{ acc.note|truncatechars:30 }}</small
+                  >
+                  {% endif %}
+                </a>
+              </li>
+              {% empty %}
+              <li>
+                <span class="dropdown-item text-muted disabled"
+                  >Список порожній</span
+                >
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="form-text small">Змініть або залиште як є.</div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark">{{ form.category.label }}</label>
+          {{ form.category }}
+        </div>
+
+        <div class="row">
+          <div class="col-md-6 mb-3">
+            <label class="form-label fw-bold text-dark">{{ form.price.label }}</label>
+            {{ form.price }}
+          </div>
+          <div class="col-md-6 mb-3">
+            <label class="form-label fw-bold text-dark">Дата початку/оплати</label>
+            {{ form.start_date }}
+          </div>
+        </div>
+
+        <div class="bg-light rounded p-3 mb-3 border">
+          <div class="row">
+            <div class="col-md-8 mb-3">
+              <label class="form-label fw-bold text-dark small text-uppercase"
+                >{{ form.period.label }}</label
+              >
+              {{ form.period }}
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label fw-bold text-dark small text-uppercase"
+                >Інтервал</label
+              >
+              {{ form.frequency }}
+            </div>
+          </div>
+
+          <div class="form-check border-top pt-2 mt-1">
+            {{ form.is_one_time }}
+            <label
+              class="form-check-label fw-bold text-dark"
+              for="{{ form.is_one_time.id_for_label }}"
+            >
+              {{ form.is_one_time.label }}
+            </label>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark">{{ form.payment_method.label }}</label>
+          {{ form.payment_method }}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark">📝 {{ form.note.label }}</label>
+          {{ form.note }}
+        </div>
+
+        <div class="mb-3 form-check">
+          {{ form.is_active }}
+          <label
+            class="form-check-label fw-bold text-dark"
+            for="{{ form.is_active.id_for_label }}"
+          >
+            {{ form.is_active.label }}
+          </label>
+        </div>
+
+        <div class="d-grid gap-2 mt-4">
+          <button type="submit" class="btn btn-primary btn-lg shadow-sm">
+            💾 Зберегти зміни
+          </button>
+
+          <a
+            href="{% if next %}{{ next }}{% else %}{% url 'dashboard' %}{% endif %}"
+            class="btn btn-outline-secondary"
+          >
+            Скасувати
+          </a>
+        </div>
+      </form>
+
+      <div class="mt-4 pt-3 border-top text-center">
+        <button
+          type="button"
+          class="btn btn-link text-danger text-decoration-none btn-sm"
+          data-bs-toggle="modal"
+          data-bs-target="#deleteModal"
+        >
+          🗑️ Видалити цю підписку
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="deleteModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-panel border-secondary text-white" style="background-color: #1f2228">
+      <div class="modal-header border-secondary border-opacity-25 bg-dark bg-opacity-50">
+        <h5 class="modal-title fw-bold">⚠️ Підтвердження видалення</h5>
+        <button
+          type="button"
+          class="btn-close btn-close-white"
+          data-bs-dismiss="modal"
+          aria-label="Close"
+        ></button>
+      </div>
+      <div class="modal-body text-white">
+        <p class="mb-0">
+          Ви дійсно хочете видалити підписку
+          <strong class="text-danger">{{ subscription.title }}</strong>?
+        </p>
+        <p class="small text-white-50 mt-2">
+          Цю дію не можна буде скасувати, підписка буде перенесена в архів.
+        </p>
+      </div>
+      <div class="modal-footer border-secondary border-opacity-25">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+          Скасувати
+        </button>
+        <form
+          action="{% url 'delete_subscription' subscription.pk %}"
+          method="post"
+        >
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'catalog' %}" />
+          <button type="submit" class="btn btn-danger fw-bold">
+            Так, видалити
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function selectEmail(e, email) {
+    e.preventDefault();
+    var inputField = document.getElementById("id_email_text");
+    if (!inputField) {
+      inputField = document.querySelector('input[name="email_text"]');
+    }
+    if (inputField) {
+      inputField.value = email;
+    }
+  }
+</script>
+
+<style>
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  select,
+  input[type="email"],
+  textarea {
+    display: block;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    font-size: 1rem;
+    color: #212529;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 0.375rem;
+  }
+</style>
+{% endblock %}

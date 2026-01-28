@@ -1,0 +1,34 @@
+# Django: локальна база даних та медіа-файли
+db.sqlite3
+.env
+staticfiles/
+media/
+
+# Python: тимчасові файли та кеш
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+
+# Віртуальне середовище
+venv/
+env/
+ENV/
+bin/
+lib/
+develop-eggs/
+dist/
+eggs/
+include/
+
+# IDE та налаштування редакторів
+.vscode/
+.idea/
+*.swp
+*.bak
+
+# Системні файли Windows/MacOS
+Thumbs.db
+Desktop.ini
+.DS_Store

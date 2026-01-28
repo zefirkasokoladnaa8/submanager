@@ -1,0 +1,318 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div class="d-flex align-items-center gap-3">
+        <h2 class="text-white fw-bold mb-0">Мої сервіси</h2>
+        
+        <div class="bg-dark bg-opacity-50 rounded-pill p-1 d-flex align-items-center border border-secondary border-opacity-25">
+            <a href="?year={{ prev_date.year }}&month={{ prev_date.month }}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_account %}&account={{ selected_account }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}" 
+               class="btn btn-sm btn-link text-white text-decoration-none px-2 fs-5">◀</a>
+            
+            <span class="fw-bold text-white px-3 text-uppercase small" style="min-width: 140px; text-align: center; letter-spacing: 1px;">
+                {{ view_date|date:"F Y" }}
+            </span>
+            
+            <a href="?year={{ next_date.year }}&month={{ next_date.month }}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_account %}&account={{ selected_account }}{% endif %}{% if current_sort %}&sort={{ current_sort }}{% endif %}" 
+               class="btn btn-sm btn-link text-white text-decoration-none px-2 fs-5">▶</a>
+        </div>
+    </div>
+
+    <form method="get" class="d-flex align-items-center gap-2">
+        <input type="hidden" name="year" value="{{ view_date.year }}">
+        <input type="hidden" name="month" value="{{ view_date.month }}">
+        {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
+        
+        <select name="account" class="form-select form-select-sm bg-dark text-white border-secondary" style="max-width: 200px;" onchange="this.form.submit()">
+            <option value="" {% if not selected_account %}selected{% endif %}>👥 Всі акаунти</option>
+            {% for acc in all_accounts %}
+                <option value="{{ acc.email }}" {% if selected_account == acc.email %}selected{% endif %}>
+                    📧 {{ acc.email }}
+                </option>
+            {% endfor %}
+        </select>
+
+        <select name="category" class="form-select form-select-sm bg-dark text-white border-secondary" style="width: auto" onchange="this.form.submit()">
+            <option value="" {% if not selected_category %}selected{% endif %}>📊 Всі категорії</option>
+            <option value="education" {% if selected_category == 'education' %}selected{% endif %}>🎓 Навчання</option>
+            <option value="work" {% if selected_category == 'work' %}selected{% endif %}>💼 Робота</option>
+            <option value="home" {% if selected_category == 'home' %}selected{% endif %}>🏠 Дім</option>
+            <option value="entertainment" {% if selected_category == 'entertainment' %}selected{% endif %}>🎬 Розваги</option>
+            <option value="other" {% if selected_category == 'other' %}selected{% endif %}>👾 Інше</option>
+        </select>
+    </form>
+</div>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="glass-panel p-0 overflow-hidden h-100">
+            
+            <div class="p-3 border-bottom bg-light d-flex justify-content-between align-items-center">
+                <h5 class="mb-0 fw-bold text-dark">💳 Найближчі оплати</h5>
+                
+                <form method="get" class="d-flex align-items-center">
+                    <input type="hidden" name="year" value="{{ view_date.year }}">
+                    <input type="hidden" name="month" value="{{ view_date.month }}">
+                    {% if selected_category %}<input type="hidden" name="category" value="{{ selected_category }}">{% endif %}
+                    {% if selected_account %}<input type="hidden" name="account" value="{{ selected_account }}">{% endif %}
+                    
+                    <select name="sort" class="form-select form-select-sm border-0 bg-transparent fw-bold text-muted cursor-pointer" style="box-shadow: none;" onchange="this.form.submit()">
+                        <option value="date" {% if current_sort == 'date' %}selected{% endif %}>🗓️ За датою</option>
+                        <option value="title" {% if current_sort == 'title' %}selected{% endif %}>🅰️ За назвою (А-Я)</option>
+                        <option value="price_desc" {% if current_sort == 'price_desc' %}selected{% endif %}>💰 Спочатку дорогі</option>
+                        <option value="price_asc" {% if current_sort == 'price_asc' %}selected{% endif %}>💸 Спочатку дешеві</option>
+                    </select>
+                </form>
+            </div>
+
+            <div class="list-group list-group-flush">
+                {% for sub in subscriptions %}
+                <div class="list-group-item p-3 border-bottom d-flex align-items-center gap-3 transition-hover cursor-pointer"
+                     onclick="openInfoModal(this)"
+                     data-title="{{ sub.title }}"
+                     data-price="{{ sub.price|floatformat:0 }}"
+                     data-category="{{ sub.get_category_display }}"
+                     data-period="{{ sub.get_smart_period }}"
+                     data-date="{{ sub.start_date|date:'d.m.Y' }}"
+                     data-next-payment="{{ sub.get_next_payment_date|date:'d.m.Y'|default:'-' }}"
+                     data-email="{{ sub.email_account|default:'' }}"
+                     data-note="{{ sub.note|default:'' }}"
+                     data-method="{{ sub.payment_method|default:'-' }}"
+                     data-edit-url="{% url 'edit_subscription' sub.pk %}?next={{ request.get_full_path }}">
+                    
+                    <div class="text-center rounded p-2 border" style="min-width: 65px; background-color: #f8f9fa;">
+                        {% if sub.is_due_this_month %}
+                            <div class="small text-uppercase text-danger fw-bold" style="font-size: 0.7rem;">{{ sub.payment_date_display|date:"M" }}</div>
+                            <div class="fs-3 fw-bold text-dark lh-1">{{ sub.payment_date_display.day }}</div>
+                        {% else %}
+                            <div class="fs-4 text-muted opacity-50">OK</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="flex-grow-1 overflow-hidden">
+                        <div class="d-flex align-items-center gap-2 mb-1">
+                            <h5 class="mb-0 fw-bold text-dark text-truncate">{{ sub.title }}</h5>
+                            {% if sub.payment_method %}
+                                <span class="badge bg-light text-muted border" style="font-size: 0.7em;">💳 {{ sub.payment_method.title|truncatechars:10 }}</span>
+                            {% endif %}
+                        </div>
+                        
+                        {% if sub.email_account %}
+                            <div class="text-muted small mb-1" style="font-size: 0.85em;">
+                                📧 {{ sub.email_account }}
+                            </div>
+                        {% endif %}
+
+                        <div class="d-flex flex-wrap align-items-center gap-2 small text-muted">
+                            <span class="d-flex align-items-center gap-1">
+                                {{ sub.get_category_with_icon }}
+                            </span>
+                            
+                            {% if sub.get_next_payment_date %}
+                                <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25" title="Наступна дата оплати">
+                                    🗓️ {{ sub.get_next_payment_date|date:"d.m.Y" }}
+                                </span>
+                            {% endif %}
+                            
+                            {% if sub.note %}
+                                <span class="text-info" title="Є нотатка">📝</span>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <div class="text-end ps-2 d-flex flex-column align-items-end gap-2">
+                        {% if sub.is_due_this_month %}
+                            <div class="fs-5 fw-bold text-primary">{{ sub.price|floatformat:0 }} ₴</div>
+                        {% else %}
+                            <div class="fs-5 fw-bold text-muted opacity-50 text-decoration-line-through">{{ sub.price|floatformat:0 }} ₴</div>
+                        {% endif %}
+                        
+                        <div class="d-flex gap-1">
+                            <a href="{% url 'edit_subscription' sub.id %}?next={{ request.get_full_path }}" 
+                               class="btn btn-sm btn-outline-secondary border-0 py-0 px-2" 
+                               onclick="event.stopPropagation()"
+                               title="Редагувати">
+                                ✏️
+                            </a>
+                            <button type="button" 
+                                    class="btn btn-sm btn-outline-danger border-0 py-0 px-2"
+                                    onclick="event.stopPropagation(); openActionModal(this);"
+                                    data-title="{{ sub.title }}"
+                                    data-skip-url="{% url 'skip_subscription' sub.pk view_date.year view_date.month %}?next={{ request.get_full_path }}"
+                                    data-stop-url="{% url 'stop_future_subscription' sub.pk view_date.year view_date.month %}?next={{ request.get_full_path }}"
+                                    data-delete-url="{% url 'delete_subscription' sub.pk %}?next={{ request.get_full_path }}"
+                                    title="Видалити">
+                                🗑️
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% empty %}
+                <div class="p-5 text-center text-muted">
+                    <div class="fs-1 opacity-25 mb-2">🎉</div>
+                    <p>У цьому місяці витрат немає (або фільтри приховали їх)</p>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-4">
+        <div class="glass-panel text-center p-4 mb-4">
+            <h4 class="text-muted mb-3 small text-uppercase">До сплати в цьому місяці</h4>
+            <h1 class="display-4 fw-bold text-dark">{{ total_cost|floatformat:0 }} ₴</h1>
+            
+            <div class="d-grid gap-2 mt-4">
+                <a href="{% url 'add_subscription' %}?year={{ view_date.year }}&month={{ view_date.month }}&next={{ request.get_full_path }}" class="btn btn-success shadow-sm fw-bold py-2">
+                    + Додати витрату
+                </a>
+                
+                <div class="d-flex gap-2">
+                    <a href="{% url 'calendar' %}?year={{ view_date.year }}" class="btn btn-outline-primary w-50">📅 Календар</a>
+                    <a href="{% url 'cards' %}" class="btn btn-outline-dark w-50">💳 Методи</a>
+                </div>
+                <a href="{% url 'history' %}" class="btn btn-light border w-100 text-muted small">📂 Історія змін</a>
+            </div>
+        </div>
+
+        <div class="glass-panel p-4">
+            <h5 class="fw-bold text-dark mb-4">📊 Структура витрат</h5>
+            
+            <div style="height: 260px; position: relative;">
+                <canvas id="expensesChart"></canvas>
+                <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -40%); text-align: center; pointer-events: none;">
+                    <div class="text-muted small text-uppercase" style="font-size: 0.7rem; letter-spacing: 1px;">Всього</div>
+                    <div class="fw-bold text-dark fs-3">{{ total_cost|floatformat:0 }} ₴</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="infoModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-light">
+                <h5 class="modal-title fw-bold" id="infoTitle">Назва</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4">
+                <div class="text-center mb-4">
+                    <h1 class="display-4 fw-bold text-primary mb-0"><span id="infoPrice">0</span> ₴</h1>
+                    <span class="badge bg-white text-muted border" id="infoPeriod">Період</span>
+                </div>
+                <div class="list-group list-group-flush">
+                    <div class="list-group-item d-flex justify-content-between px-2 py-2 mb-3 bg-primary bg-opacity-10 rounded border border-primary border-opacity-10">
+                        <span class="text-primary fw-bold small text-uppercase">Наступне списання</span>
+                        <span class="fw-bold text-dark" id="infoNextPayment">...</span>
+                    </div>
+                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Категорія</span><span class="fw-bold" id="infoCategory">...</span></div>
+                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Дата старту</span><span class="fw-bold" id="infoDate">...</span></div>
+                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Метод оплати</span><span class="fw-bold" id="infoMethod">...</span></div>
+                    <div class="list-group-item px-0" id="infoEmailBlock"><span class="text-muted d-block mb-1">Email</span><div class="bg-light p-2 rounded text-dark fw-medium border">📧 <span id="infoEmail"></span></div></div>
+                    <div class="list-group-item px-0" id="infoNoteBlock"><span class="text-muted d-block mb-1">Нотатки</span><div class="bg-light p-2 rounded text-dark fst-italic border" id="infoNote"></div></div>
+                </div>
+            </div>
+            <div class="modal-footer border-0 pt-0">
+                <a href="#" id="infoEditBtn" class="btn btn-primary w-100">✏️ Редагувати</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="actionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-panel border-secondary text-white" style="background-color: #1f2228">
+      <div class="modal-header border-secondary border-opacity-25 bg-dark bg-opacity-50">
+        <div>
+            <h5 class="modal-title fw-bold" id="actionModalTitle">Назва</h5>
+            <small class="text-white-50">ВИДАЛЕННЯ / ПРОПУСК</small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-3">
+          <div class="d-grid gap-2">
+            <a href="#" id="skipLink" class="btn btn-outline-warning border-0 text-start d-flex align-items-center gap-3 hover-bg-warning-soft">
+              <span class="fs-3">⏸️</span>
+              <div>
+                <div class="fw-bold text-warning">Пропустити в цьому місяці</div>
+                <small class="text-white-50" style="font-size: 0.75rem">Не враховувати суму тільки зараз</small>
+              </div>
+            </a>
+            <a href="#" id="stopFutureLink" class="btn btn-outline-danger border-0 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+              <span class="fs-3">🛑</span>
+              <div>
+                <div class="fw-bold text-danger">З цього місяця до кінця року</div>
+                <small class="text-white-50" style="font-size: 0.75rem">Скасувати майбутні</small>
+              </div>
+            </a>
+            <form id="deleteForm" method="POST" class="w-100">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-danger border-0 w-100 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+                <span class="fs-3">💥</span>
+                <div>
+                  <div class="fw-bold text-danger">Видалити з усього календаря</div>
+                  <small class="text-white-50" style="font-size: 0.75rem">В архів</small>
+                </div>
+              </button>
+            </form>
+          </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    const labelsData = {{ labels|safe }};
+    const valuesData = {{ data|safe }};
+    const ctx = document.getElementById('expensesChart').getContext('2d');
+    const backgroundColors = ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b', '#6f42c1', '#858796', '#fd7e14', '#20c997', '#e83e8c'];
+
+    if (labelsData && labelsData.length > 0) {
+        new Chart(ctx, {
+            type: 'doughnut',
+            data: { labels: labelsData, datasets: [{ data: valuesData, backgroundColor: backgroundColors, borderWidth: 0, borderRadius: 20, spacing: 5, hoverOffset: 15 }] },
+            options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, pointStyle: 'circle', padding: 20, boxWidth: 8, font: { size: 11, family: "'Segoe UI', sans-serif" }, color: '#5a5c69' } }, tooltip: { backgroundColor: 'rgba(255, 255, 255, 0.9)', titleColor: '#000', bodyColor: '#000', borderColor: '#ddd', borderWidth: 1, padding: 10, displayColors: true, callbacks: { label: function(context) { return ' ' + context.label + ': ' + context.raw + ' ₴'; } } } }, layout: { padding: { bottom: 10 } } }
+        });
+    } else {
+        new Chart(ctx, { type: 'doughnut', data: { labels: ['Немає даних'], datasets: [{ data: [1], backgroundColor: ['#e3e6f0'], borderWidth: 0, borderRadius: 20, spacing: 5, hoverOffset: 15 }] }, options: { responsive: true, maintainAspectRatio: false, cutout: '75%', plugins: { legend: { display: false }, tooltip: { enabled: false } } } });
+    }
+
+    function openInfoModal(row) {
+        document.getElementById('infoTitle').textContent = row.getAttribute('data-title');
+        document.getElementById('infoPrice').textContent = row.getAttribute('data-price');
+        document.getElementById('infoCategory').textContent = row.getAttribute('data-category');
+        document.getElementById('infoPeriod').textContent = row.getAttribute('data-period');
+        document.getElementById('infoDate').textContent = row.getAttribute('data-date');
+        document.getElementById('infoNextPayment').textContent = row.getAttribute('data-next-payment');
+        document.getElementById('infoMethod').textContent = row.getAttribute('data-method');
+        document.getElementById('infoEditBtn').href = row.getAttribute('data-edit-url');
+        var email = row.getAttribute('data-email');
+        if(email) { document.getElementById('infoEmail').textContent = email; document.getElementById('infoEmailBlock').style.display = 'block'; } else { document.getElementById('infoEmailBlock').style.display = 'none'; }
+        var note = row.getAttribute('data-note');
+        if(note) { document.getElementById('infoNote').textContent = note; document.getElementById('infoNoteBlock').style.display = 'block'; } else { document.getElementById('infoNoteBlock').style.display = 'none'; }
+        var myModal = new bootstrap.Modal(document.getElementById('infoModal'));
+        myModal.show();
+    }
+
+    function openActionModal(btn) {
+        document.getElementById('actionModalTitle').textContent = btn.getAttribute('data-title');
+        document.getElementById('skipLink').href = btn.getAttribute('data-skip-url');
+        document.getElementById('stopFutureLink').href = btn.getAttribute('data-stop-url');
+        document.getElementById('deleteForm').action = btn.getAttribute('data-delete-url');
+        var myModal = new bootstrap.Modal(document.getElementById('actionModal'));
+        myModal.show();
+    }
+</script>
+
+<style>
+    .transition-hover:hover { background-color: rgba(0, 0, 0, 0.02); transition: 0.2s; }
+    .cursor-pointer { cursor: pointer; }
+    .hover-bg-warning-soft:hover { background-color: rgba(255, 193, 7, 0.1); border-radius: 8px; }
+    .hover-bg-danger-soft:hover { background-color: rgba(220, 53, 69, 0.1); border-radius: 8px; }
+</style>
+
+{% endblock %}

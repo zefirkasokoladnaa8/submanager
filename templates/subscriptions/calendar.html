@@ -1,0 +1,263 @@
+{% extends 'base.html' %} 
+{% load static %} 
+
+{% block content %}
+
+<div class="glass-panel p-3 mb-4 d-flex flex-wrap justify-content-between align-items-center gap-3">
+  <div class="d-flex align-items-center bg-white bg-opacity-25 rounded-pill px-2 py-1 border border-white border-opacity-50">
+    <a href="?year={{ prev_year }}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_account %}&account={{ selected_account }}{% endif %}"
+      class="btn btn-sm btn-link text-dark text-decoration-none fs-5 hover-scale">
+      ◀
+    </a>
+    <h2 class="mb-0 fw-bold text-dark px-3">{{ current_year }}</h2>
+    <a href="?year={{ next_year }}{% if selected_category %}&category={{ selected_category }}{% endif %}{% if selected_account %}&account={{ selected_account }}{% endif %}"
+      class="btn btn-sm btn-link text-dark text-decoration-none fs-5 hover-scale">
+      ▶
+    </a>
+  </div>
+
+  <form method="get" class="d-flex align-items-center gap-2">
+    <input type="hidden" name="year" value="{{ current_year }}" />
+
+    <div class="input-group input-group-sm">
+      <span class="input-group-text bg-white bg-opacity-50 border-0 fw-bold">Фільтр:</span>
+
+      <select name="account" class="form-select border-0 bg-white bg-opacity-75" style="max-width: 180px" onchange="this.form.submit()">
+        <option value="" {% if not selected_account %}selected{% endif %}>
+          👥 Всі акаунти
+        </option>
+        {% for acc in all_accounts %}
+        <option value="{{ acc.email }}" {% if selected_account == acc.email %}selected{% endif %}>
+          {{ acc.email }}
+        </option>
+        {% endfor %}
+      </select>
+
+      <select name="category" class="form-select border-0 bg-white bg-opacity-75 border-start" style="min-width: 150px" onchange="this.form.submit()">
+        <option value="" {% if not selected_category %}selected{% endif %}>
+          🗂 Всі категорії
+        </option>
+        <option value="education" {% if selected_category == 'education' %}selected{% endif %}>🎓 Навчання</option>
+        <option value="work" {% if selected_category == 'work' %}selected{% endif %}>💼 Робота</option>
+        <option value="home" {% if selected_category == 'home' %}selected{% endif %}>🏠 Дім</option>
+        <option value="entertainment" {% if selected_category == 'entertainment' %}selected{% endif %}>🎬 Розваги</option>
+        <option value="other" {% if selected_category == 'other' %}selected{% endif %}>👾 Інше</option>
+      </select>
+    </div>
+  </form>
+
+  <div class="bg-primary bg-gradient text-white px-4 py-2 rounded-3 shadow-sm d-flex flex-column align-items-end">
+    <small class="opacity-75 text-uppercase" style="font-size: 0.7rem">Рік {{ current_year }}</small>
+    <span class="fs-4 fw-bold">{{ total_year_cost|floatformat:0 }} ₴</span>
+  </div>
+</div>
+
+<div class="row g-4">
+  {% for month in year_plan %}
+  <div class="col-md-6 col-lg-4 col-xl-3">
+    <div class="glass-panel h-100 p-3 d-flex flex-column position-relative transition-hover {% if month.is_current %}border border-2 border-primary shadow-lg{% endif %}">
+      <div class="d-flex justify-content-between align-items-center border-bottom pb-2 mb-3">
+        <h5 class="fw-bold mb-0 text-dark">
+          {{ month.name }} {% if month.is_current %}<span class="badge bg-primary ms-1" style="font-size: 0.6em">ЗАРАЗ</span>{% endif %}
+        </h5>
+        <span class="badge bg-secondary bg-opacity-10 text-dark border">{{ month.total|floatformat:0 }} ₴</span>
+      </div>
+
+      <div class="flex-grow-1 overflow-auto custom-scroll" style="max-height: 250px">
+        {% if month.subscriptions %}
+        <div class="d-grid gap-2">
+          {% for sub in month.subscriptions %}
+          <div class="d-flex align-items-center justify-content-between p-2 rounded {% if sub.is_paid_status %}bg-success bg-opacity-10{% else %}bg-light{% endif %}"
+            style="cursor: pointer"
+            data-bs-toggle="modal"
+            data-bs-target="#actionModal"
+            data-title="{{ sub.title }}"
+            data-edit-url="{% url 'edit_subscription' sub.pk %}?next={{ request.get_full_path }}"
+            data-delete-url="{% url 'delete_subscription' sub.pk %}?next={{ request.get_full_path }}"
+            data-skip-url="{% url 'skip_subscription' sub.pk current_year forloop.counter %}?next={{ request.get_full_path }}"
+            data-stop-future-url="{% url 'stop_future_subscription' sub.pk current_year forloop.counter %}?next={{ request.get_full_path }}"
+          >
+            <div class="d-flex align-items-center gap-2 overflow-hidden">
+              <div class="flex-shrink-0" style="font-size: 0.8rem">
+                {% if sub.is_paid_status %}✅{% else %}⏳{% endif %}
+              </div>
+              <div class="text-truncate">
+                <div class="fw-bold text-dark small text-truncate">{{ sub.title }}</div>
+                <div class="text-muted d-flex align-items-center gap-1" style="font-size: 0.7em">
+                  {{ sub.get_category_display }} {% if sub.email_account %}
+                  <span class="border-start ps-1 ms-1 text-truncate" style="max-width: 80px">{{ sub.email_account }}</span>
+                  {% endif %}
+                </div>
+              </div>
+            </div>
+
+            <div class="text-end flex-shrink-0 ms-2">
+              <div class="fw-bold small text-dark">{{ sub.price|floatformat:0 }}</div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="text-center text-muted opacity-50 py-4 small">Немає витрат</div>
+        {% endif %}
+      </div>
+
+      <button type="button" class="btn btn-sm btn-light border w-100 mt-3 text-muted hover-primary" data-bs-toggle="modal"
+        data-bs-target="#addModal" data-year="{{ current_year }}" data-month="{{ forloop.counter }}" data-month-name="{{ month.name }}">
+        + Додати сюди
+      </button>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="modal fade" id="actionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-panel border-secondary text-white" style="background-color: #1f2228">
+      <div class="modal-header border-secondary border-opacity-25 bg-dark bg-opacity-50">
+        <div>
+          <h5 class="modal-title fw-bold" id="modalTitle">Назва підписки</h5>
+          <small class="text-white-50">Оберіть дію для <span id="modalMonthName" class="text-light">цього місяця</span></small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="p-3 border-bottom border-secondary border-opacity-25">
+          <h6 class="text-primary text-uppercase small fw-bold mb-3 ps-1">✏️ Редагування</h6>
+          <div class="d-grid gap-2">
+            <a href="#" id="editLink" class="btn btn-outline-light border-0 text-start d-flex align-items-center gap-3 hover-bg-dark">
+              <span class="fs-5">🌍</span>
+              <div>
+                <div>У всіх місяцях</div>
+                <small class="text-white-50" style="font-size: 0.75rem">Змінити назву, ціну або дату для всього календаря</small>
+              </div>
+            </a>
+          </div>
+        </div>
+        <div class="p-3">
+          <h6 class="text-danger text-uppercase small fw-bold mb-3 ps-1">🗑️ Видалення / Пропуск</h6>
+          <div class="d-grid gap-2">
+            <a href="#" id="skipLink" class="btn btn-outline-warning border-0 text-start d-flex align-items-center gap-3 hover-bg-warning-soft">
+              <span class="fs-5">⏸️</span>
+              <div>
+                <div class="fw-bold text-warning">Пропустити в цьому місяці</div>
+                <small class="text-white-50" style="font-size: 0.75rem">Не враховувати суму тільки зараз</small>
+              </div>
+            </a>
+            <a href="#" id="stopFutureLink" class="btn btn-outline-danger border-0 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+              <span class="fs-5">🛑</span>
+              <div>
+                <div class="fw-bold text-danger">З цього місяця до кінця року</div>
+                <small class="text-white-50" style="font-size: 0.75rem">Скасувати підписку починаючи з поточної дати</small>
+              </div>
+            </a>
+            <form id="deleteForm" method="POST" class="w-100">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-outline-danger border-0 w-100 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+                <span class="fs-5">💥</span>
+                <div>
+                  <div class="fw-bold text-danger">Видалити з усього календаря</div>
+                  <small class="text-white-50" style="font-size: 0.75rem">Повне видалення історії підписки (в архів)</small>
+                </div>
+              </button>
+            </form>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="addModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content glass-panel border-secondary text-white" style="background-color: #1f2228">
+      <div class="modal-header border-secondary border-opacity-25 bg-dark bg-opacity-50">
+        <div>
+          <h5 class="modal-title fw-bold">Додати витрату</h5>
+          <small class="text-white-50">Місяць: <span id="addModalMonthName" class="text-light">...</span></small>
+        </div>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4">
+        <a href="#" id="btnAddNew" class="btn btn-primary w-100 py-3 mb-4 d-flex align-items-center justify-content-center gap-2 shadow fw-bold">
+          <span class="fs-5">+</span> Створити нову підписку
+        </a>
+        <div class="d-flex align-items-center mb-3">
+          <hr class="flex-grow-1 border-secondary opacity-25" />
+          <span class="px-3 text-muted small text-uppercase">Або вибрати з існуючих</span>
+          <hr class="flex-grow-1 border-secondary opacity-25" />
+        </div>
+        <div class="d-grid gap-2" style="max-height: 300px; overflow-y: auto">
+          {% for sub in unique_subscriptions %}
+          <a href="#" class="btn-clone-existing btn btn-outline-light border-0 text-start d-flex align-items-center gap-3 hover-bg-dark p-2"
+            data-sub-id="{{ sub.pk }}">
+            <div class="rounded-circle bg-secondary bg-opacity-25 d-flex align-items-center justify-content-center" style="width: 40px; height: 40px">
+              {{ sub.title|slice:":1" }}
+            </div>
+            <div>
+              <div class="fw-bold">{{ sub.title }}</div>
+              <small class="text-muted">{{ sub.get_category_display }} • {{ sub.price }} ₴</small>
+            </div>
+            <div class="ms-auto text-primary opacity-0 icon-arrow">➡️</div>
+          </a>
+          {% empty %}
+          <div class="text-center text-muted py-3 small">Список порожній. Створіть першу підписку!</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  var actionModal = document.getElementById("actionModal");
+  actionModal.addEventListener("show.bs.modal", function (event) {
+    var button = event.relatedTarget;
+    var title = button.getAttribute("data-title");
+    var editUrl = button.getAttribute("data-edit-url");
+    var deleteUrl = button.getAttribute("data-delete-url");
+    var skipUrl = button.getAttribute("data-skip-url");
+    var stopFutureUrl = button.getAttribute("data-stop-future-url");
+    var monthCard = button.closest(".h-100");
+    var monthName = monthCard ? monthCard.querySelector("h5").innerText.replace(" ЗАРАЗ", "") : "цього місяця";
+    document.getElementById("modalTitle").textContent = title;
+    document.getElementById("modalMonthName").textContent = monthName;
+    document.getElementById("editLink").href = editUrl;
+    document.getElementById("skipLink").href = skipUrl;
+    document.getElementById("stopFutureLink").href = stopFutureUrl;
+    document.getElementById("deleteForm").action = deleteUrl;
+  });
+
+  var addModal = document.getElementById("addModal");
+  addModal.addEventListener("show.bs.modal", function (event) {
+    var button = event.relatedTarget;
+    var year = button.getAttribute("data-year");
+    var month = button.getAttribute("data-month");
+    var monthName = button.getAttribute("data-month-name");
+    document.getElementById("addModalMonthName").textContent = monthName + " " + year;
+    var currentPath = "{{ request.get_full_path }}";
+    var newLink = "{% url 'add_subscription' %}?year=" + year + "&month=" + month + "&next=" + encodeURIComponent(currentPath);
+    document.getElementById("btnAddNew").href = newLink;
+    var cloneButtons = document.querySelectorAll(".btn-clone-existing");
+    cloneButtons.forEach(function (btn) {
+      var subId = btn.getAttribute("data-sub-id");
+      var cloneLink = "{% url 'add_subscription' %}?clone_from=" + subId + "&year=" + year + "&month=" + month + "&next=" + encodeURIComponent(currentPath);
+      btn.href = cloneLink;
+    });
+  });
+</script>
+
+<style>
+  .hover-scale:hover { transform: scale(1.2); transition: 0.2s; color: #000 !important; }
+  .hover-primary:hover { background-color: #e9ecef; color: #0d6efd !important; border-color: #0d6efd !important; }
+  .custom-scroll::-webkit-scrollbar { width: 4px; }
+  .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+  .custom-scroll::-webkit-scrollbar-thumb { background: #dee2e6; border-radius: 4px; }
+  .transition-hover:hover { transform: translateY(-3px); box-shadow: 0 10px 20px rgba(0, 0, 0, 0.05); transition: 0.3s; }
+  .hover-bg-dark:hover { background-color: rgba(255, 255, 255, 0.08); border-radius: 8px; }
+  .hover-bg-warning-soft:hover { background-color: rgba(255, 193, 7, 0.1); border-radius: 8px; }
+  .hover-bg-danger-soft:hover { background-color: rgba(220, 53, 69, 0.1); border-radius: 8px; }
+  .btn-clone-existing:hover .icon-arrow { opacity: 1 !important; }
+</style>
+
+{% endblock %}

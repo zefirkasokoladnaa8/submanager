@@ -1,0 +1,97 @@
+{% extends 'base.html' %} {% block content %}
+<div
+  class="row justify-content-center align-items-center"
+  style="min-height: 80vh"
+>
+  <div class="col-md-6 col-lg-5 col-xl-4">
+    <div
+      class="glass-panel p-5 shadow-lg position-relative border border-secondary border-opacity-25 bg-light bg-opacity-75"
+    >
+      <div class="text-center mb-4">
+        <div
+          class="bg-primary bg-gradient d-inline-flex align-items-center justify-content-center rounded-circle mb-3 shadow"
+          style="width: 60px; height: 60px"
+        >
+          <span style="font-size: 30px">🔐</span>
+        </div>
+        <h3 class="fw-bold text-dark">Вхід</h3>
+        <p class="text-muted small">З поверненням!</p>
+      </div>
+
+      <form method="post" class="text-start">
+        {% csrf_token %} {% if form.non_field_errors %}
+        <div
+          class="alert alert-danger py-2 px-3 small mb-3 shadow-sm border-0"
+          role="alert"
+        >
+          {% for error in form.non_field_errors %} {{ error }} {% endfor %}
+        </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label class="form-label text-dark small fw-bold ms-1"
+            >Ім'я користувача:</label
+          >
+          <input
+            type="text"
+            name="username"
+            class="form-control bg-white text-dark border-secondary p-2"
+            style="opacity: 0.9; border-radius: 10px"
+            placeholder="Введіть логін"
+            required
+            id="id_username"
+            value="{{ form.username.value|default:'' }}"
+          />
+
+          {% if form.username.errors %}
+          <div class="text-danger small ms-1 mt-1">
+            {{ form.username.errors.0 }}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label text-dark small fw-bold ms-1">Пароль:</label>
+          <input
+            type="password"
+            name="password"
+            class="form-control bg-white text-dark border-secondary p-2"
+            style="opacity: 0.9; border-radius: 10px"
+            placeholder="••••••••"
+            required
+            id="id_password"
+          />
+
+          {% if form.password.errors %}
+          <div class="text-danger small ms-1 mt-1">
+            {{ form.password.errors.0 }}
+          </div>
+          {% endif %}
+        </div>
+
+        <div class="d-grid mt-4">
+          <button
+            type="submit"
+            class="btn btn-primary btn-lg fw-bold shadow-sm"
+            style="border-radius: 10px"
+          >
+            Увійти 🔓
+          </button>
+        </div>
+      </form>
+
+      <div
+        class="text-center mt-4 pt-3 border-top border-secondary border-opacity-25"
+      >
+        <span class="text-muted small">Ще немає акаунту?</span>
+        <a
+          href="{% url 'register' %}"
+          class="text-decoration-none fw-bold text-success ms-1"
+        >
+          Зареєструватися
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

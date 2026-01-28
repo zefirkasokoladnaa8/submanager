@@ -1,0 +1,233 @@
+{% extends 'base.html' %} {% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="glass-panel p-4">
+      <h2 class="mb-4 text-dark fw-bold">➕ Нова витрата</h2>
+
+      <form method="post">
+        {% csrf_token %} {% if next %}
+        <input type="hidden" name="next" value="{{ next }}" />
+        {% endif %} {% if clone_from_id %}
+        <input
+          type="hidden"
+          name="clone_source_id"
+          value="{{ clone_from_id }}"
+        />
+        <div class="alert alert-info py-2 small d-flex align-items-center mb-3">
+          <span>📋 Ви створюєте копію підписки.</span>
+        </div>
+        {% endif %}
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >{{ form.title.label }}</label
+          >
+          {{ form.title }} {% if form.title.errors %}
+          <div class="text-danger small">{{ form.title.errors }}</div>
+          {% endif %}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >{{ form.plan.label }}</label
+          >
+          {{ form.plan }}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >📧 {{ form.email_text.label }}</label
+          >
+          <div class="input-group">
+            {{ form.email_text }}
+
+            <button
+              class="btn btn-outline-secondary dropdown-toggle"
+              type="button"
+              data-bs-toggle="dropdown"
+              aria-expanded="false"
+            >
+              Обрати
+            </button>
+            <ul
+              class="dropdown-menu dropdown-menu-end shadow"
+              style="max-height: 250px; overflow-y: auto"
+            >
+              {% for acc in user_emails %}
+              <li>
+                <a
+                  class="dropdown-item d-flex flex-column py-2"
+                  href="#"
+                  onclick="selectEmail(event, '{{ acc.email }}')"
+                >
+                  <span class="fw-bold text-dark">{{ acc.email }}</span>
+                  {% if acc.note %}
+                  <small class="text-muted" style="font-size: 0.75rem"
+                    >{{ acc.note|truncatechars:30 }}</small
+                  >
+                  {% endif %}
+                </a>
+              </li>
+              {% empty %}
+              <li>
+                <span class="dropdown-item text-muted disabled"
+                  >Список порожній. Додайте в розділі "Акаунти"</span
+                >
+              </li>
+              {% endfor %}
+            </ul>
+          </div>
+          <div class="form-text small">
+            Введіть нову або оберіть зі збережених.
+          </div>
+        </div>
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >{{ form.category.label }}</label
+          >
+          {{ form.category }}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >{{ form.price.label }}</label
+          >
+          {{ form.price }}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >{{ form.start_date.label }}</label
+          >
+          {{ form.start_date }}
+        </div>
+
+        <div class="bg-light rounded p-3 mb-3 border">
+          <div class="row">
+            <div class="col-md-8 mb-3">
+              <label class="form-label fw-bold text-dark small text-uppercase"
+                >{{ form.period.label }}</label
+              >
+              {{ form.period }}
+            </div>
+            <div class="col-md-4 mb-3">
+              <label class="form-label fw-bold text-dark small text-uppercase"
+                >Інтервал</label
+              >
+              {{ form.frequency }}
+              <div class="form-text small text-muted lh-1 mt-1">
+                Напр: "3" = раз на 3 міс.
+              </div>
+            </div>
+          </div>
+
+          <div class="form-check border-top pt-2 mt-1">
+            {{ form.is_one_time }}
+            <label
+              class="form-check-label fw-bold text-dark"
+              for="{{ form.is_one_time.id_for_label }}"
+            >
+              {{ form.is_one_time.label }}
+            </label>
+            <div class="small text-muted mt-1">
+              Ця витрата не буде повторюватись у майбутньому.
+            </div>
+          </div>
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >{{ form.payment_method.label }}</label
+          >
+          {{ form.payment_method }}
+        </div>
+
+        <div class="mb-3">
+          <label class="form-label fw-bold text-dark"
+            >📝 {{ form.note.label }}</label
+          >
+          {{ form.note }}
+        </div>
+
+        <div class="mb-3 form-check">
+          {{ form.is_active }}
+          <label
+            class="form-check-label fw-bold text-dark"
+            for="{{ form.is_active.id_for_label }}"
+          >
+            {{ form.is_active.label }}
+          </label>
+        </div>
+
+        <div class="d-grid gap-2 mt-4">
+          <button type="submit" class="btn btn-success btn-lg shadow-sm">
+            ✅ Додати
+          </button>
+
+          <a
+            href="{% if next %}{{ next }}{% else %}{% url 'dashboard' %}{% endif %}"
+            class="btn btn-outline-secondary"
+          >
+            Скасувати
+          </a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  // 👇 ВИПРАВЛЕНИЙ СКРИПТ 👇
+  function selectEmail(e, email) {
+    e.preventDefault();
+    // Шукаємо поле за ID, який Django дає полю email_text
+    var inputField = document.getElementById("id_email_text");
+
+    // Якщо не знайшли по ID, пробуємо по імені (резервний варіант)
+    if (!inputField) {
+      inputField = document.querySelector('input[name="email_text"]');
+    }
+
+    if (inputField) {
+      inputField.value = email;
+    } else {
+      console.error("Поле email_text не знайдено!");
+    }
+  }
+</script>
+
+<style>
+  input[type="text"],
+  input[type="number"],
+  input[type="date"],
+  select,
+  input[type="email"],
+  textarea {
+    display: block;
+    width: 100%;
+    padding: 0.375rem 0.75rem;
+    font-size: 1rem;
+    color: #212529;
+    background-color: #fff;
+    border: 1px solid #ced4da;
+    border-radius: 0.375rem;
+  }
+  input[type="checkbox"] {
+    width: 1.3em;
+    height: 1.3em;
+    margin-top: 0.2em;
+    margin-right: 0.5em;
+    vertical-align: top;
+    background-color: #fff;
+    border: 1px solid rgba(0, 0, 0, 0.25);
+    appearance: none;
+    border-radius: 0.25em;
+    cursor: pointer;
+  }
+  input[type="checkbox"]:checked {
+    background-color: #198754;
+    border-color: #198754;
+    background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3e%3cpath fill='none' stroke='%23fff' stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M6 10l3 3l6-6'/%3e%3c/svg%3e");
+  }
+</style>
+{% endblock %}

@@ -1,0 +1,244 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-3">
+    <div class="d-flex align-items-center">
+        <h2 class="text-white fw-bold mb-0 me-3">📊 Аналітика</h2>
+        
+        <div class="bg-white bg-opacity-10 rounded-pill p-1 d-flex align-items-center border border-white border-opacity-25 shadow-sm backdrop-blur">
+            <a href="?year={{ prev_year }}" class="btn btn-sm btn-link text-white text-decoration-none px-3 fs-5 hover-scale">◀</a>
+            <span class="fw-bold text-white px-2 fs-5">{{ current_year }}</span>
+            <a href="?year={{ next_year }}" class="btn btn-sm btn-link text-white text-decoration-none px-3 fs-5 hover-scale">▶</a>
+        </div>
+    </div>
+
+    <div class="text-end">
+        <div class="text-white-50 small text-uppercase fw-bold letter-spacing-1">Річний бюджет</div>
+        <div class="fs-2 fw-bold text-white text-shadow">{{ total_year_cost|floatformat:0 }} <span class="fs-5 text-white-50">₴</span></div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-4">
+        <div class="glass-panel p-3 d-flex align-items-center gap-3 h-100 position-relative overflow-hidden">
+            <div class="rounded-circle bg-primary bg-opacity-10 p-3 text-primary fs-3">📉</div>
+            <div>
+                <div class="text-muted small text-uppercase fw-bold">Середнє за місяць</div>
+                <h3 class="mb-0 fw-bold text-dark" id="avgMonthCost">0 ₴</h3>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="glass-panel p-3 d-flex align-items-center gap-3 h-100 position-relative overflow-hidden">
+            <div class="rounded-circle bg-warning bg-opacity-10 p-3 text-warning fs-3">🏆</div>
+            <div>
+                <div class="text-muted small text-uppercase fw-bold">Топ категорія</div>
+                {% if chart_cat_labels %}
+                    <h3 class="mb-0 fw-bold text-dark text-truncate" style="max-width: 150px;">{{ chart_cat_labels.0 }}</h3>
+                {% else %}
+                    <h3 class="mb-0 fw-bold text-dark">-</h3>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-4">
+        <div class="glass-panel p-3 d-flex align-items-center gap-3 h-100 position-relative overflow-hidden">
+            <div class="rounded-circle bg-success bg-opacity-10 p-3 text-success fs-3">⚡</div>
+            <div>
+                <div class="text-muted small text-uppercase fw-bold">Унікальних сервісів</div>
+                <h3 class="mb-0 fw-bold text-dark">{{ unique_subscriptions|length }}</h3>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="glass-panel p-4 mb-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <h5 class="fw-bold text-dark mb-0">📈 Динаміка витрат</h5>
+    </div>
+    <div style="height: 350px; width: 100%;">
+        <canvas id="monthlyChart"></canvas>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-5">
+        <div class="glass-panel p-4 h-100">
+            <h5 class="fw-bold text-dark mb-4">🍰 Структура витрат</h5>
+            <div class="position-relative" style="height: 300px; width: 100%;">
+                <canvas id="categoryChart"></canvas>
+                <div class="position-absolute top-50 start-50 translate-middle text-center pointer-events-none">
+                    <div class="text-muted small">Всього</div>
+                    <div class="fw-bold fs-4">{{ total_year_cost|floatformat:0 }}</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-7">
+        <div class="glass-panel p-0 h-100 overflow-hidden">
+            <div class="p-4 border-bottom bg-light">
+                <h5 class="fw-bold text-dark mb-0">📋 Деталі за категоріями</h5>
+            </div>
+            <div class="table-responsive p-0">
+                <table class="table table-hover mb-0 align-middle">
+                    <thead class="bg-light text-secondary small text-uppercase">
+                        <tr>
+                            <th class="ps-4 py-3 border-0">Категорія</th>
+                            <th class="border-0" style="width: 40%;">Частка</th>
+                            <th class="text-end pe-4 border-0">Сума</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for cat, amount in category_totals.items %}
+                        <tr>
+                            <td class="ps-4 fw-bold text-dark">{{ cat }}</td>
+                            <td>
+                                <div class="progress" style="height: 6px; border-radius: 10px;">
+                                    <div class="progress-bar rounded-pill cat-progress-bar" role="progressbar" data-amount="{{ amount }}"></div>
+                                </div>
+                            </td>
+                            <td class="text-end pe-4 fw-bold">{{ amount|floatformat:0 }} ₴</td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="3" class="text-center py-4 text-muted">Немає даних</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+    // --- ДАНІ ---
+    const months = {{ chart_months|safe }};
+    const monthlyData = {{ chart_monthly_data|safe }};
+    const catLabels = {{ chart_cat_labels|safe }};
+    const catData = {{ chart_cat_data|safe }};
+    const totalYear = {{ total_year_cost|stringformat:"f" }};
+
+    // --- 1. Обчислення середнього ---
+    let total = monthlyData.reduce((a, b) => a + b, 0);
+    let avg = total / 12; 
+    document.getElementById('avgMonthCost').innerText = Math.round(avg) + " ₴";
+
+    // --- 2. Прогрес-бари ---
+    document.querySelectorAll('.cat-progress-bar').forEach((bar, index) => {
+        let amount = parseFloat(bar.getAttribute('data-amount'));
+        let percent = (amount / totalYear) * 100;
+        bar.style.width = percent + "%";
+        const colors = ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b', '#6f42c1'];
+        bar.style.backgroundColor = colors[index % colors.length];
+    });
+
+    // --- 3. ГРАФІК ДИНАМІКИ ---
+    const ctxLine = document.getElementById('monthlyChart').getContext('2d');
+    
+    let gradient = ctxLine.createLinearGradient(0, 0, 0, 400);
+    gradient.addColorStop(0, 'rgba(78, 115, 223, 0.5)'); 
+    gradient.addColorStop(1, 'rgba(78, 115, 223, 0.0)'); 
+
+    new Chart(ctxLine, {
+        type: 'line',
+        data: {
+            labels: months,
+            datasets: [{
+                label: 'Витрати',
+                data: monthlyData,
+                borderColor: '#4e73df',
+                backgroundColor: gradient,
+                borderWidth: 3,
+                pointBackgroundColor: '#fff',
+                pointBorderColor: '#4e73df',
+                pointRadius: 5,
+                pointHoverRadius: 7,
+                fill: true,
+                tension: 0.4
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: {
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    titleColor: '#000',
+                    bodyColor: '#000',
+                    titleFont: { size: 14, weight: 'bold' },
+                    bodyFont: { size: 14 },
+                    padding: 12,
+                    borderColor: '#e3e6f0',
+                    borderWidth: 1,
+                    displayColors: false,
+                    callbacks: {
+                        label: function(context) { return context.raw + ' ₴'; }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    grid: { borderDash: [2, 4], color: '#e3e6f0', drawBorder: false },
+                    ticks: { callback: function(value) { return value + ' ₴'; }, font: {size: 11} }
+                },
+                x: {
+                    grid: { display: false },
+                    ticks: { font: {size: 11} }
+                }
+            }
+        }
+    });
+
+    // --- 4. ГРАФІК КАТЕГОРІЙ ---
+    const ctxCat = document.getElementById('categoryChart').getContext('2d');
+    new Chart(ctxCat, {
+        type: 'doughnut',
+        data: {
+            labels: catLabels,
+            datasets: [{
+                data: catData,
+                backgroundColor: ['#4e73df', '#1cc88a', '#36b9cc', '#f6c23e', '#e74a3b', '#6f42c1', '#858796'],
+                hoverOffset: 10,
+                borderWidth: 0,
+                borderRadius: 5
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '75%',
+            plugins: {
+                legend: {
+                    position: 'bottom',
+                    labels: { usePointStyle: true, padding: 20, font: {size: 11} }
+                },
+                tooltip: {
+                    backgroundColor: 'rgba(255, 255, 255, 0.9)',
+                    bodyColor: '#000',
+                    borderColor: '#e3e6f0',
+                    borderWidth: 1,
+                    callbacks: {
+                        label: function(context) { return ' ' + context.label + ': ' + context.raw + ' ₴'; }
+                    }
+                }
+            }
+        }
+    });
+</script>
+
+<style>
+    .text-shadow { text-shadow: 0 2px 4px rgba(0,0,0,0.3); }
+    .letter-spacing-1 { letter-spacing: 1px; }
+    .backdrop-blur { backdrop-filter: blur(5px); }
+    .hover-scale:hover { transform: scale(1.2); color: #fff !important; transition: 0.2s; }
+    .pointer-events-none { pointer-events: none; }
+</style>
+
+{% endblock %}

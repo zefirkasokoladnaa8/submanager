@@ -1,0 +1,28 @@
+{% extends 'base.html' %} {% block content %}
+<div
+  class="text-center text-white d-flex flex-column justify-content-center"
+  style="height: 80vh"
+>
+  <h1 class="display-1 fw-bold mb-4">SubManager 🛡️</h1>
+  <h2 class="mb-4">Твої підписки під контролем.</h2>
+  <p class="lead mb-5">
+    Досить гадати, куди зникають гроші.<br />
+    Відстежуй Netflix, Spotify, YouTube та інші сервіси в одному місці.
+  </p>
+
+  <div>
+    {% if user.is_authenticated %}
+    <a href="{% url 'dashboard' %}" class="btn-glow text-decoration-none"
+      >Мій кабінет &rarr;</a
+    >
+
+    {% else %}
+    <a href="{% url 'dashboard' %}" class="btn-glow text-decoration-none"
+      >Почати безкоштовно &rarr;</a
+    >
+
+    <a href="{% url 'login' %}" class="btn btn-outline-light btn-lg">Увійти</a>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

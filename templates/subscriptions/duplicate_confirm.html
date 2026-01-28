@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="glass-panel p-5 border border-warning shadow-lg">
+            
+            <div class="text-center mb-4">
+                <div class="display-1 mb-3">🤔</div>
+                <h2 class="fw-bold text-dark">Знайдено схожу підписку</h2>
+                <p class="text-muted fs-5">
+                    У вас вже є активна підписка з назвою <span class="fw-bold text-dark">"{{ existing_sub.title }}"</span>.
+                </p>
+            </div>
+
+            <div class="alert alert-warning d-flex align-items-center" role="alert">
+                <div>
+                    Ви додаєте підписку з такою ж назвою. Як системі це розуміти?
+                </div>
+            </div>
+
+            <form method="post" action="{% url 'add_subscription' %}">
+                {% csrf_token %}
+                
+                {% if next %}
+                    <input type="hidden" name="next" value="{{ next }}">
+                {% endif %}
+
+                {% for field in form %}
+                    {{ field.as_hidden }}
+                {% endfor %}
+
+                <div class="d-grid gap-3">
+                    <button type="submit" name="resolution_action" value="replace" class="btn btn-warning btn-lg shadow-sm py-3 text-start">
+                        <div class="d-flex align-items-center justify-content-center gap-3">
+                            <span class="fs-2">🔄</span>
+                            <div class="lh-1">
+                                <div class="fw-bold fs-5">Це продовження (Оновлення)</div>
+                                <small class="fw-normal opacity-75 text-dark">Вимкнути стару підписку, активувати цю нову.</small>
+                            </div>
+                        </div>
+                    </button>
+
+                    <button type="submit" name="resolution_action" value="create_new" class="btn btn-outline-dark btn-lg shadow-sm py-3 text-start">
+                        <div class="d-flex align-items-center justify-content-center gap-3">
+                            <span class="fs-2">➕</span>
+                            <div class="lh-1">
+                                <div class="fw-bold fs-5">Це окрема підписка</div>
+                                <small class="fw-normal opacity-75">Створити нову. Стару залишити як є (напр. історія або інший акаунт).</small>
+                            </div>
+                        </div>
+                    </button>
+                </div>
+                
+                <div class="text-center mt-4">
+                    <a href="{% if next %}{{ next }}{% else %}{% url 'add_subscription' %}{% endif %}" class="text-muted small text-decoration-underline">Скасувати</a>
+                </div>
+
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}

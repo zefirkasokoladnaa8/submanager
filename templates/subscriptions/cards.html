@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-md-5">
+        <div class="glass-panel p-4 h-100">
+            <h3 class="fw-bold text-dark mb-4">➕ Додати метод оплати</h3>
+            
+            <form method="post">
+                {% csrf_token %}
+                <div class="mb-3">
+                    <label class="form-label text-dark small text-uppercase fw-bold">Назва (напр. Mono White, PayPal)</label>
+                    {{ form.title }}
+                </div>
+                
+                <button type="submit" class="btn btn-success w-100 py-2 fw-bold shadow-sm">
+                    Зберегти
+                </button>
+            </form>
+
+            <div class="mt-4 pt-4 border-top">
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary w-100 btn-sm">
+                    ⬅ Назад на Дашборд
+                </a>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-md-7">
+        <div class="glass-panel p-4 h-100">
+            <h3 class="fw-bold text-dark mb-4">💳 Ваші методи оплати</h3>
+
+            {% if cards %}
+                <div class="d-grid gap-3">
+                    {% for card in cards %}
+                    <div class="d-flex justify-content-between align-items-center bg-light p-3 rounded-3 border shadow-sm transition-hover">
+                        <div class="d-flex align-items-center gap-3">
+                            <div class="bg-white p-2 rounded-circle shadow-sm fs-4">🏦</div>
+                            
+                            <div class="fw-bold text-dark fs-5">
+                                {{ card.get_short_display }}
+                            </div>
+                        </div>
+                        
+                        <button type="button" 
+                                class="btn btn-outline-danger btn-sm px-3" 
+                                data-bs-toggle="modal" 
+                                data-bs-target="#deleteCardModal"
+                                data-delete-url="{% url 'delete_card' card.pk %}"
+                                data-card-name="{{ card.title }}">
+                             Видалити
+                        </button>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="text-center py-5 text-dark opacity-75">
+                    <div class="fs-1 mb-3">📭</div>
+                    <p class="fw-medium">Ви ще не додали жодного методу оплати.</p>
+                </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="deleteCardModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content shadow-lg border-0">
+      <div class="modal-header bg-danger text-white border-0">
+        <h5 class="modal-title fw-bold">⚠️ Підтвердження видалення</h5>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body p-4 text-center">
+        <div class="fs-1 mb-3">🗑️</div>
+        <h5 class="mb-3 text-dark fw-bold">Ви впевнені, що хочете видалити цей метод?</h5>
+        <p class="text-secondary mb-0">Картка <strong id="modalCardName" class="text-dark"></strong> буде видалена.<br>Самі підписки залишаться, але втратять прив'язку до картки.</p>
+      </div>
+      <div class="modal-footer border-0 bg-light justify-content-center pb-4">
+        <button type="button" class="btn btn-outline-secondary px-4 fw-bold" data-bs-dismiss="modal">Скасувати</button>
+        <a href="#" id="confirmDeleteBtn" class="btn btn-danger px-4 fw-bold shadow-sm">Так, видалити</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+    /* Робимо текст у модальному вікні загалом чіткішим */
+    .modal-body p {
+        color: #333 !important; /* Глибокий сірий колір */
+        line-height: 1.5;
+    }
+
+    .transition-hover {
+        transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .transition-hover:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 .5rem 1rem rgba(0,0,0,.1)!important;
+    }
+</style>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        var deleteModal = document.getElementById('deleteCardModal');
+        
+        deleteModal.addEventListener('show.bs.modal', function (event) {
+            var button = event.relatedTarget;
+            var deleteUrl = button.getAttribute('data-delete-url');
+            var cardName = button.getAttribute('data-card-name');
+            
+            var modalConfirmBtn = deleteModal.querySelector('#confirmDeleteBtn');
+            var modalCardNameSpan = deleteModal.querySelector('#modalCardName');
+            
+            modalConfirmBtn.setAttribute('href', deleteUrl);
+            modalCardNameSpan.textContent = cardName;
+        });
+    });
+</script>
+{% endblock %}
