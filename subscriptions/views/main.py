@@ -13,7 +13,6 @@ from ..forms import UserRegisterForm
 def home(request):
     """
     Рендеринг головної посадкової сторінки (Landing page).
-    Доступна для неавторизованих користувачів.
     """
     return render(request, 'home.html')
 
@@ -49,12 +48,12 @@ def dashboard(request):
     last_day_val = cal_module.monthrange(view_year, view_month)[1]
     month_end_date = date(view_year, view_month, last_day_val)
 
+    # 1. Отримуємо всі активні підписки
     subscriptions = Subscription.objects.filter(user=request.user, is_active=True, is_deleted=False)
-    all_accounts = EmailAccount.objects.filter(user=request.user)
-
+    
+    # 2. Фільтри (account, category, sort)
     selected_account = request.GET.get('account')
     if selected_account:
-        # Фільтруємо по полю email у зв'язаній таблиці
         subscriptions = subscriptions.filter(email_account__email=selected_account)
 
     selected_category = request.GET.get('category')
@@ -76,61 +75,102 @@ def dashboard(request):
     
     skips = SubscriptionSkip.objects.filter(user=request.user)
     skipped_map = {f"{skip.subscription.id}:{skip.skip_date.year}-{skip.skip_date.month}" for skip in skips}
+    all_accounts = EmailAccount.objects.filter(user=request.user)
 
     for sub in subscriptions:
+        # Якщо підписка починається в майбутньому (пізніше поточного місяця) — не показуємо
         if sub.start_date > month_end_date:
             continue
 
         should_pay_this_month = False
         payment_date = None
         freq = sub.frequency if sub.frequency else 1
+        period = str(sub.period).strip().lower()
+        
+        # Прапорець: чи показувати підписку в списку цього місяця?
+        show_in_list = True
 
-        if sub.is_one_time or sub.period == 'lifetime':
+        # --- ЛОГІКА ДЛЯ ОДНОРАЗОВИХ (One-time) ---
+        if sub.is_one_time:
+            # 1. Розраховуємо дату закінчення дії підписки
+            end_date = sub.start_date
+            if 'yearly' in period:
+                end_date = sub.start_date + relativedelta(years=freq)
+            elif 'monthly' in period:
+                end_date = sub.start_date + relativedelta(months=freq)
+            elif 'weekly' in period:
+                end_date = sub.start_date + relativedelta(weeks=freq)
+            elif 'daily' in period:
+                end_date = sub.start_date + relativedelta(days=freq)
+            
+            # Підписка діє до кінця періоду (мінус 1 день)
+            end_date = end_date - relativedelta(days=1)
+
+            # 2. Перевіряємо, чи входить поточний місяць перегляду в період дії
+            # (Початок перегляду має бути до дати закінчення)
+            if view_date > end_date:
+                show_in_list = False # Термін дії скінчився, приховуємо
+            
+            # 3. Перевіряємо, чи треба платити (тільки в місяць старту)
             if sub.start_date.year == view_year and sub.start_date.month == view_month:
                 should_pay_this_month = True
                 payment_date = sub.start_date
+
+        # --- ЛОГІКА ДЛЯ РЕГУЛЯРНИХ (Річні, Місячні) ---
         else:
-            period = str(sub.period).strip().lower()
+            # Регулярні показуємо ЗАВЖДИ (якщо вони вже почалися)
+            show_in_list = True
+            
+            # Перевіряємо, чи випадає оплата саме на цей місяць
+            is_payment_month = False
+
             if 'monthly' in period:
                 diff_months = (view_year - sub.start_date.year) * 12 + (view_month - sub.start_date.month)
                 if diff_months >= 0 and diff_months % freq == 0:
-                    should_pay_this_month = True
-                    try:
-                        payment_date = date(view_year, view_month, sub.start_date.day)
-                    except ValueError:
-                        payment_date = month_end_date
+                    is_payment_month = True
+            
             elif 'yearly' in period:
                 if sub.start_date.month == view_month:
                     diff_years = view_year - sub.start_date.year
                     if diff_years >= 0 and diff_years % freq == 0:
-                        should_pay_this_month = True
-                        try:
-                            payment_date = date(view_year, view_month, sub.start_date.day)
-                        except ValueError:
-                            payment_date = month_end_date
+                        is_payment_month = True
+            
             elif 'weekly' in period or 'daily' in period:
-                 should_pay_this_month = True
-                 payment_date = date(view_year, view_month, 1)
+                 is_payment_month = True
 
+            # Якщо це місяць оплати, встановлюємо дату і статус
+            if is_payment_month:
+                should_pay_this_month = True
+                try:
+                    payment_date = date(view_year, view_month, sub.start_date.day)
+                except ValueError:
+                    payment_date = month_end_date
+
+        # Перевірка на пропуски (Skips)
         skip_key = f"{sub.id}:{view_year}-{view_month}"
         if skip_key in skipped_map:
             should_pay_this_month = False
 
-        if should_pay_this_month:
-            sub.payment_date_display = payment_date
-            sub.is_due_this_month = True
-            total_cost += sub.price
-            visible_subscriptions.append(sub)
-        else:
-            if sub.is_one_time and sub.start_date < date(view_year, view_month, 1):
-                continue
-            sub.payment_date_display = None
-            sub.is_due_this_month = False
+        # --- ФІНАЛЬНА ОБРОБКА ---
+        if show_in_list:
+            sub.is_due_this_month = should_pay_this_month
+            
+            if should_pay_this_month:
+                # Якщо треба платити: ставимо дату і додаємо ціну до загальної
+                sub.payment_date_display = payment_date
+                total_cost += sub.price
+            else:
+                # Якщо не треба платити (або пропуск, або інший місяць річної, або разова в дії):
+                # Дата не актуальна, ціну не додаємо
+                sub.payment_date_display = None 
+
             visible_subscriptions.append(sub)
 
+    # Сортування: Спочатку ті, що треба платити, потім ті, що "Оплачено"
     if sort_by == 'date':
-        visible_subscriptions.sort(key=lambda x: (not x.is_due_this_month, x.payment_date_display if x.payment_date_display else date.max))
+        visible_subscriptions.sort(key=lambda x: (not x.is_due_this_month, x.payment_date_display.day if x.payment_date_display else 32))
 
+    # --- ГРАФІКИ (Беремо тільки ті, що треба платити в цьому місяці) ---
     labels = []
     data = []
     if selected_category:

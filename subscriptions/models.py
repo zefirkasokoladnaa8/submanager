@@ -114,10 +114,47 @@ class Subscription(models.Model):
     def __str__(self):
         return f"{self.title} ({self.price} ₴)"
 
+    # --- ДОДАНО НОВІ ВЛАСТИВОСТІ (PROPERTIES) ---
+
+    @property
+    def billing_type(self):
+        """
+        Повертає тип оплати у форматі рядка для використання в шаблонах.
+        Це дозволяє використовувати {% if sub.billing_type == 'one_time' %}
+        """
+        return 'one_time' if self.is_one_time else 'recurring'
+
+    @property
+    def end_date(self):
+        """
+        Автоматично розраховує дату закінчення підписки.
+        Бере дату старту і додає до неї період (рік, місяць тощо).
+        """
+        if not self.start_date or self.period == 'lifetime':
+            return None
+        
+        freq = self.frequency if self.frequency > 0 else 1
+        delta = None
+
+        if self.period == 'daily':
+            delta = relativedelta(days=freq)
+        elif self.period == 'weekly':
+            delta = relativedelta(weeks=freq)
+        elif self.period == 'monthly':
+            delta = relativedelta(months=freq)
+        elif self.period == 'yearly':
+            delta = relativedelta(years=freq)
+        
+        if delta:
+            return self.start_date + delta
+            
+        return None
+
+    # ---------------------------------------------
+
     def get_smart_period(self):
         """
         Генерує людино-читабельний опис періоду списання.
-        Наприклад: 'Кожні 3 міс.' замість 'monthly' з інтервалом 3.
         """
         if self.is_one_time:
             return "Разово"
@@ -125,17 +162,23 @@ class Subscription(models.Model):
         if self.period == 'lifetime':
             return "Назавжди"
         
-        if self.frequency == 1:
-            return self.get_period_display()
+        freq = self.frequency if self.frequency > 0 else 1
         
-        if self.period == 'daily':
-            return f"Кожні {self.frequency} дн."
-        elif self.period == 'weekly':
-            return f"Кожні {self.frequency} тиж."
+        if self.period == 'yearly':
+            if freq == 1: return "Щороку"
+            return f"Кожні {freq} р."
+        
         elif self.period == 'monthly':
-            return f"Кожні {self.frequency} міс."
-        elif self.period == 'yearly':
-            return f"Кожні {self.frequency} р."
+            if freq == 1: return "Щомісяця"
+            return f"Кожні {freq} міс."
+            
+        elif self.period == 'weekly':
+            if freq == 1: return "Щотижня"
+            return f"Кожні {freq} тиж."
+            
+        elif self.period == 'daily':
+            if freq == 1: return "Щодня"
+            return f"Кожні {freq} дн."
             
         return self.get_period_display()
 
@@ -152,8 +195,7 @@ class Subscription(models.Model):
 
     def get_total_spent(self):
         """
-        Розраховує загальну суму витрат на цю підписку від дати початку 
-        до сьогодення, враховуючи частоту списань.
+        Розраховує загальну суму витрат на цю підписку.
         """
         today = datetime.date.today()
         if self.start_date > today:
@@ -193,7 +235,6 @@ class Subscription(models.Model):
     def get_next_payment_date(self):
         """
         Обчислює дату наступного платежу.
-        Повертає None, якщо підписка неактивна, видалена або разова.
         """
         if not self.is_active or self.is_deleted:
             return None
@@ -204,13 +245,11 @@ class Subscription(models.Model):
         today = date.today()
         next_payment = self.start_date
         
-        # Якщо дата старту в майбутньому - це і є наступна оплата
         if next_payment >= today:
             return next_payment
 
         freq = self.frequency if self.frequency > 0 else 1
         
-        # Ітеративний пошук найближчої майбутньої дати
         while next_payment < today:
             if 'daily' in str(self.period):
                 next_payment += relativedelta(days=freq)
@@ -228,8 +267,7 @@ class Subscription(models.Model):
 
 class SubscriptionSkip(models.Model):
     """
-    Модель для реєстрації пропущених платежів (функція Pause/Skip).
-    Дозволяє 'пропустити' місяць у календарі, не видаляючи підписку.
+    Модель для реєстрації пропущених платежів.
     """
     user = models.ForeignKey(User, on_delete=models.CASCADE, verbose_name="Користувач")
     subscription = models.ForeignKey(Subscription, on_delete=models.CASCADE, verbose_name="Підписка")

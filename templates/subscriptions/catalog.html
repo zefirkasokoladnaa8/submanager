@@ -24,9 +24,7 @@
                 <select name="account" class="form-select border-0 shadow-sm" onchange="this.form.submit()">
                     <option value="">👥 Всі акаунти</option>
                     {% for acc in all_accounts %}
-                        <option value="{{ acc.email }}" {% if selected_account == acc.email %}selected{% endif %}>
-                            {{ acc.email }}
-                        </option>
+                        <option value="{{ acc.email }}" {% if selected_account == acc.email %}selected{% endif %}>{{ acc.email }}</option>
                     {% endfor %}
                 </select>
             </div>
@@ -75,7 +73,8 @@
             </thead>
             <tbody>
                 {% for sub in subscriptions %}
-                <tr class="transition-hover bg-white border-bottom cursor-pointer" 
+                <tr class="transition-hover border-bottom cursor-pointer" 
+                    style="{% if not sub.is_due_this_month %}background-color: #f2fff5;{% else %}background-color: #fff;{% endif %}"
                     onclick="openInfoModal(this)"
                     data-title="{{ sub.title }}"
                     data-price="{{ sub.price|floatformat:0 }}"
@@ -85,7 +84,7 @@
                     data-next-payment="{{ sub.get_next_payment_date|date:'d.m.Y'|default:'-' }}"
                     data-email="{{ sub.email_account|default:'' }}"
                     data-note="{{ sub.note|default:'' }}"
-                    data-method="{{ sub.payment_method|default:'-' }}"
+                    data-method="{{ sub.payment_method.get_short_display|default:'-' }}"
                     data-edit-url="{% url 'edit_subscription' sub.pk %}?next={{ request.get_full_path }}">
                     
                     <td class="ps-3 py-3">
@@ -94,13 +93,20 @@
                             {% if sub.plan %}
                                 <span class="badge bg-secondary bg-opacity-10 text-dark border">{{ sub.plan }}</span>
                             {% endif %}
+                            {% if sub.payment_method %}
+                                <small class="text-muted" style="font-size: 0.7rem;">💳 {{ sub.payment_method.get_short_display }}</small>
+                            {% endif %}
                         </div>
                         {% if sub.email_account %}
                             <div class="text-muted small mt-1">📧 {{ sub.email_account }}</div>
                         {% endif %}
                     </td>
                     <td><span class="text-dark small">{{ sub.get_category_with_icon }}</span></td>
-                    <td><span class="fw-bold">{{ sub.price|floatformat:0 }} ₴</span></td>
+                    <td>
+                        <span class="fw-bold {% if not sub.is_due_this_month %}text-muted text-decoration-line-through opacity-50{% endif %}">
+                            {{ sub.price|floatformat:0 }} ₴
+                        </span>
+                    </td>
                     <td>
                         <div class="small text-muted">{{ sub.get_smart_period }}</div>
                         {% if sub.is_active and not sub.is_one_time %}
@@ -115,15 +121,7 @@
                     <td class="text-end pe-3" onclick="event.stopPropagation()">
                         <div class="d-flex justify-content-end gap-1">
                             <a href="{% url 'edit_subscription' sub.pk %}?next={{ request.get_full_path }}" class="btn btn-sm btn-light border" title="Редагувати">✏️</a>
-                            
-                            <button type="button" 
-                                    class="btn btn-sm btn-light border text-danger"
-                                    onclick="openActionModal(this);"
-                                    data-title="{{ sub.title }}"
-                                    data-delete-url="{% url 'delete_subscription' sub.pk %}?next={{ request.get_full_path }}"
-                                    title="Видалити">
-                                🗑️
-                            </button>
+                            <button type="button" class="btn btn-sm btn-light border text-danger" onclick="openActionModal(this);" data-title="{{ sub.title }}" data-delete-url="{% url 'delete_subscription' sub.pk %}?next={{ request.get_full_path }}" title="Видалити">🗑️</button>
                         </div>
                     </td>
                 </tr>
@@ -139,7 +137,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-light">
-                <h5 class="modal-title fw-bold" id="infoTitle">Назва</h5>
+                <h5 class="modal-title fw-bold text-dark" id="infoTitle">Назва</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-4">
@@ -152,44 +150,46 @@
                         <span class="text-primary fw-bold small text-uppercase">Наступне списання</span>
                         <span class="fw-bold text-dark" id="infoNextPayment">...</span>
                     </div>
-                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Категорія</span><span class="fw-bold" id="infoCategory">...</span></div>
-                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Дата старту</span><span class="fw-bold" id="infoDate">...</span></div>
-                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Метод оплати</span><span class="fw-bold" id="infoMethod">...</span></div>
+                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Категорія</span><span class="fw-bold text-dark" id="infoCategory">...</span></div>
+                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Дата старту</span><span class="fw-bold text-dark" id="infoDate">...</span></div>
+                    <div class="list-group-item d-flex justify-content-between px-0"><span class="text-muted">Метод оплати</span><span class="fw-bold text-dark" id="infoMethod">...</span></div>
                     <div class="list-group-item px-0" id="infoEmailBlock"><span class="text-muted d-block mb-1">Email</span><div class="bg-light p-2 rounded text-dark fw-medium border">📧 <span id="infoEmail"></span></div></div>
                     <div class="list-group-item px-0" id="infoNoteBlock"><span class="text-muted d-block mb-1">Нотатки</span><div class="bg-light p-2 rounded text-dark fst-italic border" id="infoNote"></div></div>
                 </div>
             </div>
             <div class="modal-footer border-0 pt-0">
-                <a href="#" id="infoEditBtn" class="btn btn-primary w-100">✏️ Редагувати</a>
+                <a href="#" id="infoEditBtn" class="btn btn-primary w-100 py-2 fw-bold">✏️ Редагувати</a>
             </div>
         </div>
     </div>
 </div>
 
 <div class="modal fade" id="actionModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content glass-panel border-secondary shadow-lg" style="background-color: #1a1d21; border: 1px solid rgba(255,255,255,0.1);">
-      <div class="modal-header border-bottom border-white border-opacity-10 bg-dark bg-opacity-25">
-        <div>
-            <h5 class="modal-title fw-bold text-white" id="actionModalTitle">Назва</h5>
-            <small class="text-white-50">ВИДАЛЕННЯ</small> </div>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body p-3">
-          <div class="d-grid gap-2">
-            <form id="deleteForm" method="POST" class="w-100">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-outline-danger border-0 w-100 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
-                <span class="fs-3">💥</span>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-panel border-secondary shadow-lg" style="background-color: #1a1d21; border: 1px solid rgba(255,255,255,0.1);">
+            <div class="modal-header border-bottom border-white border-opacity-10 bg-dark bg-opacity-25">
                 <div>
-                    <div class="fw-bold text-danger">Видалити з усього календаря</div>
-                    <small class="text-white-50" style="font-size: 0.75rem">Повне видалення історії підписки (в архів)</small> </div>
-              </button>
-            </form>
-          </div>
-      </div>
+                    <h5 class="modal-title fw-bold text-white" id="actionModalTitle">Назва</h5>
+                    <small class="text-white-50">ВИДАЛЕННЯ</small>
+                </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-grid gap-2">
+                    <form id="deleteForm" method="POST" class="w-100">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger border-0 w-100 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+                            <span class="fs-3">💥</span>
+                            <div>
+                                <div class="fw-bold text-danger">Видалити з усього календаря</div>
+                                <small class="text-white-50" style="font-size: 0.75rem">Повне видалення історії підписки (в архів)</small>
+                            </div>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
 </div>
 
 <script>
@@ -223,7 +223,7 @@
 
 <style>
     .cursor-pointer { cursor: pointer; }
-    .transition-hover:hover { background-color: #f1f3f5 !important; }
+    .transition-hover:hover { background-color: #f1f3f5 !important; transition: 0.2s; }
     .hover-bg-danger-soft:hover { background-color: rgba(220, 53, 69, 0.1); border-radius: 8px; }
 </style>
 

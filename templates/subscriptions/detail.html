@@ -8,50 +8,79 @@
             <div class="d-flex justify-content-between align-items-start mb-4">
                 <div>
                     <span class="badge bg-secondary mb-2">{{ sub.get_category_display }}</span>
-                    <h1 class="fw-bold text-dark mb-0">{{ sub.title }}</h1>
-                    <p class="text-muted">{{ sub.plan|default:"" }}</p>
+                    <h1 class="fw-bold mb-0" style="color: #000 !important;">{{ sub.title }}</h1>
+                    <p class="text-muted">{{ sub.plan|default:"Без плану" }}</p>
                 </div>
                 <div class="text-end">
-                    <h2 class="text-success fw-bold">{{ sub.price }} ₴</h2>
+                    <h2 class="text-success fw-bold">{{ sub.price|floatformat:0 }} ₴</h2>
                     <span class="badge {% if sub.is_active %}bg-success{% else %}bg-secondary{% endif %}">
                         {% if sub.is_active %}Активна{% else %}Неактивна{% endif %}
                     </span>
                 </div>
             </div>
 
-            <hr>
+            <hr class="opacity-10">
 
             <div class="row text-center mb-5">
-                <div class="col-md-4">
-                    <div class="text-muted small text-uppercase">Всього витрачено</div>
-                    <div class="fs-4 fw-bold text-dark">{{ total_spent }} ₴</div>
+                <div class="col-md-3">
+                    <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.7rem;">Всього витрачено</div>
+                    <div class="fs-4 fw-bold text-dark">{{ total_spent|floatformat:0 }} ₴</div>
                     <div class="small text-muted">(орієнтовно)</div>
                 </div>
-                <div class="col-md-4">
-                    <div class="text-muted small text-uppercase">Перша оплата</div>
+                <div class="col-md-3 border-start">
+                    <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.7rem;">Перша оплата</div>
                     <div class="fs-4 fw-bold text-dark">{{ sub.start_date|date:"d.m.Y" }}</div>
                 </div>
-                <div class="col-md-4">
-                    <div class="text-muted small text-uppercase">Інтервал</div>
+                <div class="col-md-3 border-start">
+                    <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.7rem;">Інтервал</div>
                     <div class="fs-4 fw-bold text-dark">{{ sub.get_smart_period }}</div>
                 </div>
+                <div class="col-md-3 border-start">
+                    <div class="text-muted small text-uppercase fw-bold" style="font-size: 0.7rem;">Метод оплати</div>
+                    <div class="fs-5 fw-bold text-dark">
+                        {% if sub.payment_method %}
+                            💳 {{ sub.payment_method.get_short_display }}
+                        {% else %}
+                            -
+                        {% endif %}
+                    </div>
+                </div>
             </div>
 
-            <h5 class="fw-bold mb-3">📅 Наступні списання (Прогноз)</h5>
-            <div class="list-group mb-4">
-                {% for date in future_payments %}
-                <div class="list-group-item d-flex justify-content-between align-items-center">
-                    <span>{{ date|date:"l, d F Y" }}</span>
-                    <span class="text-muted small">Очікується</span>
+            {# --- ЛОГІКА ВІДОБРАЖЕННЯ ДАТ --- #}
+            {% if sub.billing_type == 'one_time' and sub.end_date %}
+                
+                <h5 class="fw-bold mb-3" style="color: #000;">🏁 Термін дії підписки</h5>
+                <div class="bg-primary bg-opacity-10 p-4 rounded mb-4 text-center border border-primary border-opacity-25">
+                    <div class="text-primary text-uppercase fw-bold small letter-spacing-1 mb-2">Дата закінчення доступу</div>
+                    <div class="fs-1 fw-bold text-dark mb-0">
+                        {{ sub.end_date|date:"d E Y" }}
+                    </div>
+                    <div class="text-muted small mt-2">Фіксований період</div>
                 </div>
-                {% empty %}
-                <div class="text-muted fst-italic">Немає запланованих платежів (або підписка разова/неактивна).</div>
-                {% endfor %}
-            </div>
+
+            {% else %}
+
+                <h5 class="fw-bold mb-3" style="color: #000;">📅 Наступні списання (Прогноз)</h5>
+                <div class="list-group mb-4 shadow-sm">
+                    {% for date in future_payments %}
+                    <div class="list-group-item d-flex justify-content-between align-items-center p-3">
+                        <span class="text-dark">{{ date|date:"l, d F Y" }}</span>
+                        <span class="badge bg-primary bg-opacity-10 text-primary">Очікується</span>
+                    </div>
+                    {% empty %}
+                    <div class="list-group-item text-muted fst-italic text-center p-4">
+                        Немає запланованих платежів (або підписка неактивна).
+                    </div>
+                    {% endfor %}
+                </div>
+
+            {% endif %}
+            {# --- КІНЕЦЬ ЛОГІКИ --- #}
 
             <div class="d-flex gap-2">
-                <a href="{% url 'edit_subscription' sub.pk %}" class="btn btn-warning flex-grow-1">✏️ Редагувати умови</a>
-                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary">Назад</a>
+                <a href="{% url 'edit_subscription' sub.pk %}" class="btn btn-warning py-2 fw-bold flex-grow-1">✏️ Редагувати умови</a>
+                <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary py-2 px-4">Назад</a>
             </div>
 
         </div>

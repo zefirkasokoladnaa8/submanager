@@ -69,7 +69,9 @@
 
             <div class="list-group list-group-flush">
                 {% for sub in subscriptions %}
+                
                 <div class="list-group-item p-3 border-bottom d-flex align-items-center gap-3 transition-hover cursor-pointer"
+                     style="{% if not sub.is_due_this_month %}background-color: #f2fff5;{% else %}background-color: #fff;{% endif %}"
                      onclick="openInfoModal(this)"
                      data-title="{{ sub.title }}"
                      data-price="{{ sub.price|floatformat:0 }}"
@@ -79,21 +81,28 @@
                      data-next-payment="{{ sub.get_next_payment_date|date:'d.m.Y'|default:'-' }}"
                      data-email="{{ sub.email_account|default:'' }}"
                      data-note="{{ sub.note|default:'' }}"
-                     data-method="{{ sub.payment_method|default:'-' }}"
+                     data-method="{{ sub.payment_method.get_short_display|default:'-' }}"
                      data-edit-url="{% url 'edit_subscription' sub.pk %}?next={{ request.get_full_path }}">
                     
-                    <div class="text-center rounded p-2 border" style="min-width: 65px; background-color: #f8f9fa;">
+                    <div class="text-center rounded p-2 border" 
+                         style="min-width: 65px; 
+                                {% if sub.is_due_this_month %}background-color: #f8f9fa;{% else %}background-color: #fff; border-color: #28a745!important;{% endif %}">
                         {% if sub.is_due_this_month %}
                             <div class="small text-uppercase text-danger fw-bold" style="font-size: 0.7rem;">{{ sub.payment_date_display|date:"M" }}</div>
                             <div class="fs-3 fw-bold text-dark lh-1">{{ sub.payment_date_display.day }}</div>
                         {% else %}
-                            <div class="fs-4 text-muted opacity-50">OK</div>
+                            <div class="fs-4 text-success fw-bold">✓</div>
                         {% endif %}
                     </div>
 
                     <div class="flex-grow-1 overflow-hidden">
                         <div class="d-flex align-items-center gap-2 mb-1">
                             <h5 class="mb-0 fw-bold text-dark text-truncate">{{ sub.title }}</h5>
+                            
+                            <span class="badge {% if sub.is_due_this_month %}bg-secondary bg-opacity-10 text-dark{% else %}bg-success bg-opacity-10 text-success{% endif %} border" style="font-size: 0.7em;">
+                                🔄 {{ sub.get_smart_period }}
+                            </span>
+
                             {% if sub.payment_method %}
                                 <span class="badge bg-light text-muted border" style="font-size: 0.7em;">💳 {{ sub.payment_method.title|truncatechars:10 }}</span>
                             {% endif %}
@@ -110,9 +119,13 @@
                                 {{ sub.get_category_with_icon }}
                             </span>
                             
-                            {% if sub.get_next_payment_date %}
+                            {% if sub.is_due_this_month and sub.get_next_payment_date %}
                                 <span class="badge bg-warning bg-opacity-10 text-dark border border-warning border-opacity-25" title="Наступна дата оплати">
                                     🗓️ {{ sub.get_next_payment_date|date:"d.m.Y" }}
+                                </span>
+                            {% elif not sub.is_due_this_month %}
+                                <span class="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25">
+                                    Оплачено
                                 </span>
                             {% endif %}
                             
@@ -126,7 +139,7 @@
                         {% if sub.is_due_this_month %}
                             <div class="fs-5 fw-bold text-primary">{{ sub.price|floatformat:0 }} ₴</div>
                         {% else %}
-                            <div class="fs-5 fw-bold text-muted opacity-50 text-decoration-line-through">{{ sub.price|floatformat:0 }} ₴</div>
+                            <div class="fs-5 fw-bold text-muted text-decoration-line-through" style="opacity: 0.6;">{{ sub.price|floatformat:0 }} ₴</div>
                         {% endif %}
                         
                         <div class="d-flex gap-1">
@@ -195,7 +208,7 @@
     <div class="modal-dialog modal-dialog-centered">
         <div class="modal-content border-0 shadow-lg">
             <div class="modal-header bg-light">
-                <h5 class="modal-title fw-bold" id="infoTitle">Назва</h5>
+                <h5 class="modal-title fw-bold text-dark" id="infoTitle">Назва</h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body p-4">
@@ -223,45 +236,45 @@
 </div>
 
 <div class="modal fade" id="actionModal" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content glass-panel border-secondary text-white" style="background-color: #1f2228">
-      <div class="modal-header border-secondary border-opacity-25 bg-dark bg-opacity-50">
-        <div>
-            <h5 class="modal-title fw-bold" id="actionModalTitle">Назва</h5>
-            <small class="text-white-50">ВИДАЛЕННЯ / ПРОПУСК</small>
-        </div>
-        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
-      </div>
-      <div class="modal-body p-3">
-          <div class="d-grid gap-2">
-            <a href="#" id="skipLink" class="btn btn-outline-warning border-0 text-start d-flex align-items-center gap-3 hover-bg-warning-soft">
-              <span class="fs-3">⏸️</span>
-              <div>
-                <div class="fw-bold text-warning">Пропустити в цьому місяці</div>
-                <small class="text-white-50" style="font-size: 0.75rem">Не враховувати суму тільки зараз</small>
-              </div>
-            </a>
-            <a href="#" id="stopFutureLink" class="btn btn-outline-danger border-0 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
-              <span class="fs-3">🛑</span>
-              <div>
-                <div class="fw-bold text-danger">З цього місяця до кінця року</div>
-                <small class="text-white-50" style="font-size: 0.75rem">Скасувати майбутні</small>
-              </div>
-            </a>
-            <form id="deleteForm" method="POST" class="w-100">
-              {% csrf_token %}
-              <button type="submit" class="btn btn-outline-danger border-0 w-100 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
-                <span class="fs-3">💥</span>
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content glass-panel border-secondary text-white" style="background-color: #1f2228">
+            <div class="modal-header border-secondary border-opacity-25 bg-dark bg-opacity-50">
                 <div>
-                  <div class="fw-bold text-danger">Видалити з усього календаря</div>
-                  <small class="text-white-50" style="font-size: 0.75rem">В архів</small>
+                    <h5 class="modal-title fw-bold" id="actionModalTitle">Назва</h5>
+                    <small class="text-white-50">ВИДАЛЕННЯ / ПРОПУСК</small>
                 </div>
-              </button>
-            </form>
-          </div>
-      </div>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3">
+                <div class="d-grid gap-2">
+                    <a href="#" id="skipLink" class="btn btn-outline-warning border-0 text-start d-flex align-items-center gap-3 hover-bg-warning-soft">
+                        <span class="fs-3">⏸️</span>
+                        <div>
+                            <div class="fw-bold text-warning">Пропустити в цьому місяці</div>
+                            <small class="text-white-50" style="font-size: 0.75rem">Не враховувати суму тільки зараз</small>
+                        </div>
+                    </a>
+                    <a href="#" id="stopFutureLink" class="btn btn-outline-danger border-0 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+                        <span class="fs-3">🛑</span>
+                        <div>
+                            <div class="fw-bold text-danger">З цього місяця до кінця року</div>
+                            <small class="text-white-50" style="font-size: 0.75rem">Скасувати майбутні</small>
+                        </div>
+                    </a>
+                    <form id="deleteForm" method="POST" class="w-100">
+                        {% csrf_token %}
+                        <button type="submit" class="btn btn-outline-danger border-0 w-100 text-start d-flex align-items-center gap-3 hover-bg-danger-soft">
+                            <span class="fs-3">💥</span>
+                            <div>
+                                <div class="fw-bold text-danger">Видалити з усього календаря</div>
+                                <small class="text-white-50" style="font-size: 0.75rem">В архів</small>
+                            </div>
+                        </button>
+                    </form>
+                </div>
+            </div>
+        </div>
     </div>
-  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
